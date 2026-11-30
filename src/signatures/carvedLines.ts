@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   signatureProblem,
   tidyInitials,
@@ -114,6 +114,19 @@ export async function sendCarving(
   }
 }
 
+/**
+ * The id the worker de-duplicates on. A retry of the same initials and line
+ * (say the answer was lost after the worker stored it) keeps the id, so it
+ * cannot become a second public row; a changed line gets a new one.
+ */
+export function submissionId(
+  previous: { content: string; id: string } | null,
+  content: string,
+  newId: () => string,
+): { content: string; id: string } {
+  return previous?.content === content ? previous : { content, id: newId() }
+}
+
 export function useCarvedLines() {
   const [approved, setApproved] = useState<CarvedLine[]>([])
   const [own, setOwn] = useState<CarvedLine[]>(() => readOwnLines())
@@ -128,13 +141,17 @@ export function useCarvedLines() {
     }
   }, [])
 
+  const lastSubmission = useRef<{ content: string; id: string } | null>(null)
+
   const carve = useCallback(
     async (initials: string, message: string, website: string): Promise<CarveOutcome> => {
-      const line = {
-        id: crypto.randomUUID(),
-        initials: tidyInitials(initials),
-        message: tidySignatureText(message),
-      }
+      const tidy = { initials: tidyInitials(initials), message: tidySignatureText(message) }
+      lastSubmission.current = submissionId(
+        lastSubmission.current,
+        JSON.stringify(tidy),
+        () => crypto.randomUUID(),
+      )
+      const line = { id: lastSubmission.current.id, ...tidy }
       const problem = signatureProblem(line.initials, line.message)
       if (problem) return problem
       const outcome = await sendCarving(line, website)

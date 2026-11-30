@@ -137,9 +137,11 @@ export async function askModel(
     max_tokens: 1024,
     temperature: 0,
   })
-  const answer = responseText(output).trim().toUpperCase()
-  if (/^\W*ALLOW\b/.test(answer)) return "approved"
-  if (/^\W*BLOCK\b/.test(answer)) return "rejected"
+  // The whole answer must be the one word, give or take punctuation and
+  // formatting: "ALLOW or BLOCK" or "ALLOW? No, BLOCK." settle nothing.
+  const answer = responseText(output).toUpperCase().replace(/[^A-Z]/g, "")
+  if (answer === "ALLOW") return "approved"
+  if (answer === "BLOCK") return "rejected"
   return null
 }
 

@@ -358,7 +358,7 @@ describe("Cloudflare worker", () => {
   })
 
   it("stores a carved line as pending and lets the model approve it", async () => {
-    const { env, bind, prepare, aiRun } = createEnv({ changes: 1, modelAnswer: "ALLOW" })
+    const { env, bind, prepare, aiRun } = createEnv({ changes: 1, modelAnswer: "**Allow.**" })
     const id = "3f2b8a10-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000)
 
@@ -380,7 +380,7 @@ describe("Cloudflare worker", () => {
     await worker.fetch(signatureRequest({ id, initials: "", message: "어쩌고", website: "" }), refused.env)
     expect(refused.bind).toHaveBeenCalledWith("rejected", expect.any(Number), id)
 
-    for (const modelAnswer of ["Sure! Here is", new Error("model down")]) {
+    for (const modelAnswer of ["Sure! Here is", "ALLOW or BLOCK", "ALLOW? No, BLOCK.", new Error("model down")]) {
       const unclear = createEnv({ changes: 1, modelAnswer })
       vi.spyOn(console, "error").mockImplementation(() => {})
       const response = await worker.fetch(

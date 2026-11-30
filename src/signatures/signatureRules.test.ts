@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mergeBoard } from "./carvedLines"
+import { mergeBoard, submissionId } from "./carvedLines"
 import {
   characterCount,
   clipCharacters,
@@ -18,6 +18,9 @@ describe("carved line rules", () => {
 
   it("tidies spacing and invisible characters, and upper-cases initials", () => {
     expect(tidySignatureText("  nailed​   it! ")).toBe("nailed it!")
+    const family = "👨\u200d👩\u200d👧\u200d👦"
+    expect(tidySignatureText(family.repeat(6))).toBe(family.repeat(6))
+    expect(characterCount(tidySignatureText(family.repeat(6)))).toBe(6)
     expect(tidyInitials(" j w ")).toBe("JW")
   })
 
@@ -47,5 +50,13 @@ describe("carved line rules", () => {
       ["c", true],
       ["a", false],
     ])
+  })
+
+  it("keeps the submission id when the same line is sent again", () => {
+    let next = 0
+    const newId = () => `id-${(next += 1)}`
+    const first = submissionId(null, "JW|nailed it!", newId)
+    expect(submissionId(first, "JW|nailed it!", newId).id).toBe(first.id)
+    expect(submissionId(first, "JW|nailed it!!", newId).id).not.toBe(first.id)
   })
 })

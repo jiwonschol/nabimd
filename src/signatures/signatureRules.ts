@@ -25,11 +25,15 @@ export function clipCharacters(text: string, max: number): string {
     : segments.slice(0, max).map((part) => part.segment).join("")
 }
 
-/** Composed form, no control or invisible characters, single spaces. */
+/**
+ * Composed form, no control or invisible characters, single spaces. Joiners
+ * stay: they hold emoji such as 👨‍👩‍👧 and some scripts together, and dropping
+ * them would change what the reader sees and the character count.
+ */
 export function tidySignatureText(text: string): string {
   return text
     .normalize("NFC")
-    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .replace(/(?![\u200C\u200D])[\p{Cc}\p{Cf}]/gu, "")
     .replace(/\s+/g, " ")
     .trim()
 }
