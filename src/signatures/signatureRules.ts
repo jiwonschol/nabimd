@@ -8,6 +8,13 @@
  */
 export const SIGNATURE_INITIALS_MAX = 3
 export const SIGNATURE_MESSAGE_MAX = 20
+/**
+ * A cap on code points, which is what the database counts. Twenty visible
+ * characters can each be one emoji built from up to 11 (👨🏽‍👩🏽‍👧🏽‍👦🏽); a letter
+ * piled with combining marks also counts as one visible character, so the
+ * cap keeps those from growing without end. Matches migration 0003.
+ */
+export const SIGNATURE_MESSAGE_MAX_CODE_POINTS = 240
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 
@@ -59,7 +66,13 @@ export function signatureProblem(
     return "initials"
   }
   const messageLength = characterCount(message)
-  if (messageLength < 1 || messageLength > SIGNATURE_MESSAGE_MAX) return "message"
+  if (
+    messageLength < 1 ||
+    messageLength > SIGNATURE_MESSAGE_MAX ||
+    [...message].length > SIGNATURE_MESSAGE_MAX_CODE_POINTS
+  ) {
+    return "message"
+  }
   if (contactPattern.test(message) || contactPattern.test(initials)) return "contact"
   return null
 }

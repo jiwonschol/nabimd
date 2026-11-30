@@ -4,7 +4,8 @@
 CREATE TABLE signatures (
   id TEXT PRIMARY KEY,
   initials TEXT NOT NULL CHECK (length(initials) <= 16),
-  message TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 120),
+  -- SQLite counts code points; 240 matches SIGNATURE_MESSAGE_MAX_CODE_POINTS.
+  message TEXT NOT NULL CHECK (length(message) BETWEEN 1 AND 240),
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   created_at INTEGER NOT NULL,
