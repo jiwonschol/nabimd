@@ -39,6 +39,13 @@ does not count the visit either. With consent, the beacon counts page views
 by address (`/nabimd/`, `/nabimd/practice`, `/nabimd/done`), country and
 referrer as totals. It does not receive what you write. You can withdraw
 consent at any time from "Cookie settings" at the bottom of the home page.
+Separately, and without consent because nothing identifies anyone, the server
+keeps daily totals in its database (`usage_daily`): how many times a page was
+opened in a browser, and how many runs of five were started and finished. Each
+row is only a date (Korean time), an event name and a count. No IP address,
+cookie, visitor id or text is stored; the IP address is used only for the
+moment it takes to rate-limit the start and finish reports. Requests from
+monitors, crawlers and the hourly production check are not counted.
 Earlier releases kept progress in session storage; the app now deletes those
 retired keys without reading them.
 
@@ -103,7 +110,14 @@ security@overwater.app)으로 알려주세요. 1인 유지보수 프로젝트라
 끼워 넣은 beacon도 집계하지 않도록 "이미 불렀다"는 표시를 먼저 남깁니다. 동의하면
 주소별(`/nabimd/`, `/nabimd/practice`, `/nabimd/done`) 방문 수, 나라, 유입 경로를
 합계로 셉니다. 쓴 내용은 보내지 않습니다. 동의는 홈 아래의 "쿠키 설정"에서 언제든
-거둘 수 있습니다. 예전 버전은 진도를 세션 저장소에 두었고, 지금 앱은 그 키를 읽지
+거둘 수 있습니다.
+
+이와 별개로, 누구인지 알아볼 수 있는 것이 없어 동의 없이, 서버는 데이터베이스에
+날마다의 합계(`usage_daily`)를 남깁니다. 브라우저에서 화면을 연 횟수와 다섯 장
+연습을 시작한 횟수, 마친 횟수입니다. 한 줄에는 날짜(한국 시간), 이벤트 이름,
+횟수만 있습니다. IP 주소·쿠키·방문자 id·쓴 내용은 저장하지 않으며, IP 주소는
+시작·완료 보고의 횟수를 제한하는 그 순간에만 씁니다. 감시 서비스, 크롤러, 매시
+운영 점검의 요청은 세지 않습니다. 예전 버전은 진도를 세션 저장소에 두었고, 지금 앱은 그 키를 읽지
 않고 지웁니다.
 
 `VITE_SENTRY_DSN`을 설정한 빌드는 필터링한 브라우저 오류 보고를 Sentry로
