@@ -6,6 +6,9 @@
 export type ReportedUsage = "run_start" | "run_complete"
 
 export function reportUsage(event: ReportedUsage) {
+  // The Vite dev server (local work and the CI browser tests) has no worker
+  // behind it, so the endpoint would only answer 404.
+  if (!import.meta.env.PROD) return
   try {
     void fetch(`${import.meta.env.BASE_URL}api/event`, {
       method: "POST",
