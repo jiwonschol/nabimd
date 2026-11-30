@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test"
+import { devices, expect, test, type Page } from "@playwright/test"
+import { HEALTH_CHECK_AGENT_MARK } from "../../worker/usage"
 import {
   collectRuntimeErrors,
   passCurrent,
@@ -21,6 +22,12 @@ function collectFailures(page: Page): string[] {
   })
   return failures
 }
+
+// The worker's daily usage totals skip requests that carry this mark, so the
+// hourly run never counts as a learner opening a page or finishing five.
+test.use({
+  userAgent: `${devices["Desktop Chrome"].userAgent} ${HEALTH_CHECK_AGENT_MARK}`,
+})
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>

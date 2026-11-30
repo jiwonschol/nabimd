@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import worker from "../worker/index"
+import { HEALTH_CHECK_AGENT_MARK } from "../worker/usage"
 import type { WorkerEnv } from "../worker/index"
 
 afterEach(() => {
@@ -30,6 +31,9 @@ function createEnv(options: { limited?: boolean; databaseError?: Error } = {}) {
       NABIMD_ASSETS: {},
       NABIMD_DB: database,
       FEEDBACK_RATE_LIMITER: {
+        limit: vi.fn().mockResolvedValue({ success: !options.limited }),
+      } satisfies RateLimit,
+      USAGE_RATE_LIMITER: {
         limit: vi.fn().mockResolvedValue({ success: !options.limited }),
       } satisfies RateLimit,
     } satisfies WorkerEnv,
@@ -243,6 +247,84 @@ describe("Cloudflare worker", () => {
       ).status,
     ).toBe(429)
     expect(limited.prepare).not.toHaveBeenCalled()
+  })
+
+  it("counts a person opening a page and skips monitors and the health check", async () => {
+    const browser = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+    const pageRequest = (headers: Record<string, string>) =>
+      new Request("https://onsoonlabs.com/nabimd/", { headers })
+    // 2030-01-01 16:00 UTC is already 2030-01-02 in Korea.
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2030, 0, 1, 16, 0, 0))
+
+    const person = createEnv()
+    const waitUntil = vi.fn()
+    await worker.fetch(
+      pageRequest({ "Sec-Fetch-Dest": "document", "User-Agent": browser }),
+      person.env,
+      { waitUntil },
+    )
+    await waitUntil.mock.calls[0]?.[0]
+    expect(person.prepare).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO usage_daily"))
+    expect(person.bind).toHaveBeenCalledWith("2030-01-02", "page_view")
+
+    const machines: Record<string, string>[] = [
+      { "User-Agent": "Uptime-Kuma/1.23" },
+      { "Sec-Fetch-Dest": "document", "User-Agent": browser.replace("Chrome", "HeadlessChrome") },
+      { "Sec-Fetch-Dest": "script", "User-Agent": browser },
+      { "Sec-Fetch-Dest": "document", "User-Agent": `${browser} ${HEALTH_CHECK_AGENT_MARK}` },
+    ]
+    for (const headers of machines) {
+      const machine = createEnv()
+      await worker.fetch(pageRequest(headers), machine.env)
+      expect(machine.prepare).not.toHaveBeenCalled()
+    }
+  })
+
+  it("counts started and finished runs reported by the page, and nothing else", async () => {
+    const eventRequest = (body: unknown, origin = "https://onsoonlabs.com") =>
+      new Request("https://onsoonlabs.com/nabimd/api/event", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Origin": origin,
+          "User-Agent": "Mozilla/5.0 Chrome/131.0",
+          "CF-Connecting-IP": "203.0.113.1",
+        },
+        body: JSON.stringify(body),
+      })
+
+    const finished = createEnv()
+    const response = await worker.fetch(eventRequest({ event: "run_complete" }), finished.env)
+    expect(response.status).toBe(204)
+    expect(finished.bind).toHaveBeenCalledWith(expect.any(String), "run_complete")
+    expect(finished.env.USAGE_RATE_LIMITER.limit).toHaveBeenCalledWith({
+      key: "usage-event:203.0.113.1",
+    })
+    expect(finished.env.FEEDBACK_RATE_LIMITER.limit).not.toHaveBeenCalled()
+
+    const unknown = createEnv()
+    expect((await worker.fetch(eventRequest({ event: "page_view" }), unknown.env)).status).toBe(400)
+    const crossOrigin = createEnv()
+    expect(
+      (await worker.fetch(eventRequest({ event: "run_start" }, "https://example.com"), crossOrigin.env)).status,
+    ).toBe(403)
+    const limited = createEnv({ limited: true })
+    expect((await worker.fetch(eventRequest({ event: "run_start" }), limited.env)).status).toBe(204)
+    for (const env of [unknown, crossOrigin, limited]) {
+      expect(env.prepare).not.toHaveBeenCalled()
+    }
+  })
+
+  it("keeps serving the page when the usage table is unavailable", async () => {
+    const { env } = createEnv({ databaseError: new Error("no such table: usage_daily") })
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const response = await worker.fetch(
+      new Request("https://onsoonlabs.com/nabimd/", {
+        headers: { "Sec-Fetch-Dest": "document", "User-Agent": "Mozilla/5.0 Chrome/131.0" },
+      }),
+      env,
+    )
+    expect(response.status).toBe(200)
   })
 
   it("deletes feedback whose 90-day retention window ended", async () => {

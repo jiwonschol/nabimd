@@ -128,7 +128,7 @@ export const en: Readonly<Record<TextKey, string>> = {
   "footer.cookies": "Cookie settings",
   "consent.title": "Cookie settings",
   "consent.body":
-    "This app stores your language, progress, sound setting and what you choose in this window in your browser. If you agree, it also turns on visitor statistics that count, in aggregate, which countries visits come from, how they arrive and which screens are viewed.",
+    "This app stores your language, progress, sound setting and what you choose in this window in your browser. If you agree, it also turns on visitor statistics that count, in aggregate, which countries visits come from, how they arrive and which screens are viewed. Whatever you choose, it counts only daily totals of pages opened and runs started and finished, without recording who.",
   "consent.choose": "Choose items",
   "consent.need": "Necessary",
   "consent.needNote":

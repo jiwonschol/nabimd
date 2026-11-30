@@ -24,6 +24,7 @@ import {
   type StoredLearning,
 } from "./progress/learningStore"
 import { playFeedbackSound } from "./sound/feedbackSound"
+import { reportUsage } from "./usage/reportUsage"
 import "./styles/tokens.css"
 import "./styles/app.css"
 
@@ -179,6 +180,7 @@ function Shell() {
       results: items.map(() => undefined),
       before: langProgress,
     })
+    reportUsage("run_start")
   }, [bank, lang, route, run, single])
 
   const view = practiceView(route, bank, run, single, lang, focusEditor)
@@ -232,7 +234,10 @@ function Shell() {
     if (!run) return
     const nextIndex = run.index + 1
     setRun({ ...run, index: nextIndex })
-    if (nextIndex >= run.items.length) navigate({ name: "done" })
+    if (nextIndex >= run.items.length) {
+      reportUsage("run_complete")
+      navigate({ name: "done" })
+    }
   }, [inRun, pickAnotherSingle, run])
 
   const another = useCallback(() => {

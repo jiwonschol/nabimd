@@ -1,14 +1,17 @@
+import { countUsage, isHumanPageView, looksHuman, parseClientEvent } from "./usage"
+
 const basePath = "/nabimd"
 
 export type WorkerEnv = Pick<
   Env,
-  "ASSETS" | "NABIMD_DB" | "FEEDBACK_RATE_LIMITER"
+  "ASSETS" | "NABIMD_DB" | "FEEDBACK_RATE_LIMITER" | "USAGE_RATE_LIMITER"
 > & {
   NABI_BUILD_SHA: string
   NABIMD_ASSETS: unknown
 }
 
 const feedbackPath = `${basePath}/api/feedback`
+const eventPath = `${basePath}/api/event`
 const maxFeedbackBytes = 4_096
 const maxFeedbackLength = 500
 const feedbackExpirySeconds = 89 * 24 * 60 * 60
@@ -193,6 +196,55 @@ async function handleFeedback(
   return jsonResponse({ accepted: true }, 201)
 }
 
+/**
+ * The page reports a started or finished run of five. Same-origin only and
+ * rate limited per address with its own allowance (30 a minute, so learners
+ * behind one shared address are not cut off the way the 3-a-minute note
+ * limit would); the address is the limiter's key and is not stored. Machines
+ * get the same 204 so the answer reveals nothing.
+ */
+async function handleEvent(
+  request: Request,
+  env: WorkerEnv,
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return new Response("Method Not Allowed", {
+      status: 405,
+      headers: { Allow: "POST", "Cache-Control": "no-store" },
+    })
+  }
+  if (request.headers.get("Origin") !== new URL(request.url).origin) {
+    return jsonResponse({ error: "invalid-origin" }, 403)
+  }
+
+  let event: ReturnType<typeof parseClientEvent>
+  try {
+    event = parseClientEvent(await readJsonWithinLimit(request))
+  } catch {
+    return jsonResponse({ error: "invalid-event" }, 400)
+  }
+  if (!event) return jsonResponse({ error: "invalid-event" }, 400)
+
+  const noContent = new Response(null, {
+    status: 204,
+    headers: { "Cache-Control": "no-store" },
+  })
+  if (!looksHuman(request)) return noContent
+
+  const clientAddress = request.headers.get("CF-Connecting-IP") ?? "unknown"
+  try {
+    const { success } = await env.USAGE_RATE_LIMITER.limit({
+      key: `usage-event:${clientAddress}`,
+    })
+    if (!success) return noContent
+  } catch {
+    return noContent
+  }
+
+  await countUsage(env.NABIMD_DB, event)
+  return noContent
+}
+
 function applicationAssetRequest(request: Request): Request | Response {
   const url = new URL(request.url)
 
@@ -213,10 +265,14 @@ function applicationAssetRequest(request: Request): Request | Response {
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    if (new URL(request.url).pathname === feedbackPath) {
-      return handleFeedback(request, env)
-    }
+  async fetch(
+    request: Request,
+    env: WorkerEnv,
+    ctx?: Pick<ExecutionContext, "waitUntil">,
+  ): Promise<Response> {
+    const pathname = new URL(request.url).pathname
+    if (pathname === feedbackPath) return handleFeedback(request, env)
+    if (pathname === eventPath) return handleEvent(request, env)
 
     const assetRequest = applicationAssetRequest(request)
     if (assetRequest instanceof Response) return assetRequest
@@ -256,6 +312,12 @@ export default {
       const headers = new Headers(response.headers)
       headers.set("Location", `${basePath}${location}`)
       return new Response(response.body, { headers, status: response.status })
+    }
+
+    if (isHumanPageView(request, response)) {
+      const counting = countUsage(env.NABIMD_DB, "page_view")
+      if (ctx) ctx.waitUntil(counting)
+      else await counting
     }
 
     const headers = new Headers(response.headers)
