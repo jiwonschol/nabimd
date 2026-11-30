@@ -1,11 +1,17 @@
 import { readFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { join } from "node:path"
-import { DatabaseSync } from "node:sqlite"
 import { describe, expect, it } from "vitest"
 import { signatureProblem } from "./signatureRules"
 
 // The real migration in real SQLite: every line the shared rules accept must
 // fit the table's own limits, which count code points, not visible characters.
+// Loaded at run time: Vite's jsdom test bundle refuses to bundle node:sqlite
+// on Node 22, where it is a newer built-in.
+const { DatabaseSync } = createRequire(join(process.cwd(), "package.json"))(
+  "node:sqlite",
+) as typeof import("node:sqlite")
+
 function freshTable() {
   const database = new DatabaseSync(":memory:")
   database.exec(
