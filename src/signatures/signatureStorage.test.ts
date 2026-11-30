@@ -41,4 +41,12 @@ describe("signatures table", () => {
     const piled = "a" + "́".repeat(300)
     expect(signatureProblem("", piled)).toBe("message")
   })
+
+  it("keeps initials within the table's code-point limit", () => {
+    // Old Hangul jamo join into one visible character of many code points.
+    expect(signatureProblem("ᄀ".repeat(17), "hi")).toBe("initials")
+    const insert = freshTable()
+    expect(signatureProblem("ᄀ".repeat(16), "hi")).toBeNull()
+    expect(() => insert("ᄀ".repeat(16), "hi")).not.toThrow()
+  })
 })
