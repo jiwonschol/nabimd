@@ -15,6 +15,8 @@ export const SIGNATURE_MESSAGE_MAX = 20
  * cap keeps those from growing without end. Matches migration 0003.
  */
 export const SIGNATURE_MESSAGE_MAX_CODE_POINTS = 240
+/** The same guard for initials, matching migration 0003's limit of 16. */
+export const SIGNATURE_INITIALS_MAX_CODE_POINTS = 16
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 
@@ -62,7 +64,11 @@ export function signatureProblem(
   message: string,
 ): SignatureProblem | null {
   const initialsLength = characterCount(initials)
-  if (initialsLength > SIGNATURE_INITIALS_MAX || !/^[\p{L}\p{N}]*$/u.test(initials)) {
+  if (
+    initialsLength > SIGNATURE_INITIALS_MAX ||
+    [...initials].length > SIGNATURE_INITIALS_MAX_CODE_POINTS ||
+    !/^[\p{L}\p{N}]*$/u.test(initials)
+  ) {
     return "initials"
   }
   const messageLength = characterCount(message)
