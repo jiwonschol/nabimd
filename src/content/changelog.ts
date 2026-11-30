@@ -16,6 +16,7 @@ export const changelogEntries: Readonly<Record<Lang, readonly ChangelogEntry[]>>
       date: "2026년 11월",
       title: "Level 1을 새로 지었다",
       items: [
+        "다섯 장을 마치면 이니셜과 한마디를 새길 수 있다. 자동 검사를 통과한 한마디는 홈에도 보인다.",
         "짧은 실제 문서 한 장을 에디터에 마크다운으로 쓰고, 구조로 채점받는다.",
         "한국어 문서 120장을 더했다. 영어 화면에서는 영어 문서를 그대로 쓴다.",
         "기호 열두 개의 지도에서 배운 기호가 이 브라우저에 남는다. 설정에서 지울 수 있다.",
@@ -45,6 +46,7 @@ export const changelogEntries: Readonly<Record<Lang, readonly ChangelogEntry[]>>
       date: "November 2026",
       title: "Level 1, rebuilt",
       items: [
+        "After five documents you can carve your initials and a line. Lines that pass an automatic check also show on the home page.",
         "Write one short, real document in Markdown in the editor and get it graded by structure.",
         "Added 120 Korean documents. The English screen keeps the English documents.",
         "A map of twelve marks remembers what you have practised in this browser. Settings can clear it.",

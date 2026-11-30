@@ -1,3 +1,10 @@
+import {
+  listApproved,
+  moderate,
+  parseSignaturePayload,
+  storeSignature,
+  tidyBoard,
+} from "./signatures"
 import { countUsage, isHumanPageView, looksHuman, parseClientEvent } from "./usage"
 
 const basePath = "/nabimd"
@@ -6,12 +13,14 @@ export type WorkerEnv = Pick<
   Env,
   "ASSETS" | "NABIMD_DB" | "FEEDBACK_RATE_LIMITER" | "USAGE_RATE_LIMITER"
 > & {
+  AI: Pick<Ai, "run">
   NABI_BUILD_SHA: string
   NABIMD_ASSETS: unknown
 }
 
 const feedbackPath = `${basePath}/api/feedback`
 const eventPath = `${basePath}/api/event`
+const signaturesPath = `${basePath}/api/signatures`
 const maxFeedbackBytes = 4_096
 const maxFeedbackLength = 500
 const feedbackExpirySeconds = 89 * 24 * 60 * 60
@@ -245,6 +254,81 @@ async function handleEvent(
   return noContent
 }
 
+type WaitUntil = Pick<ExecutionContext, "waitUntil">
+
+/**
+ * GET lists the approved board; POST carves a line. The line is stored as
+ * pending and checked by the model after the answer is sent, so carving
+ * never waits on the model (plan: worker/signatures.ts).
+ */
+async function handleSignatures(
+  request: Request,
+  env: WorkerEnv,
+  ctx: WaitUntil | undefined,
+): Promise<Response> {
+  if (request.method === "GET") {
+    try {
+      const lines = await listApproved(env.NABIMD_DB)
+      return Response.json(
+        { lines },
+        { headers: { "Cache-Control": "public, max-age=60" } },
+      )
+    } catch {
+      console.error(JSON.stringify({ event: "signature_list_failed" }))
+      return jsonResponse({ error: "board-unavailable" }, 503)
+    }
+  }
+  if (request.method !== "POST") {
+    return new Response("Method Not Allowed", {
+      status: 405,
+      headers: { Allow: "GET, POST", "Cache-Control": "no-store" },
+    })
+  }
+  if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
+    return jsonResponse({ error: "invalid-content-type" }, 415)
+  }
+  if (request.headers.get("Origin") !== new URL(request.url).origin) {
+    return jsonResponse({ error: "invalid-origin" }, 403)
+  }
+
+  const clientAddress = request.headers.get("CF-Connecting-IP") ?? "unknown"
+  try {
+    const { success } = await env.FEEDBACK_RATE_LIMITER.limit({
+      key: `signature:${clientAddress}`,
+    })
+    if (!success) return jsonResponse({ error: "rate-limited" }, 429)
+  } catch {
+    return jsonResponse({ error: "board-unavailable" }, 503)
+  }
+
+  let parsed: ReturnType<typeof parseSignaturePayload>
+  try {
+    parsed = parseSignaturePayload(await readJsonWithinLimit(request))
+  } catch {
+    return jsonResponse({ error: "invalid-signature", reason: "shape" }, 400)
+  }
+  if (parsed.kind === "bot") return jsonResponse({ accepted: true }, 201)
+  if (parsed.kind === "invalid") {
+    return jsonResponse({ error: "invalid-signature", reason: parsed.reason }, 400)
+  }
+
+  const now = Math.floor(Date.now() / 1_000)
+  try {
+    const stored = await storeSignature(env.NABIMD_DB, parsed.payload, now)
+    if (stored) {
+      const checking = moderate(env, parsed.payload, now).catch(() => {
+        console.error(JSON.stringify({ event: "signature_update_failed" }))
+      })
+      if (ctx) ctx.waitUntil(checking)
+      else await checking
+    }
+  } catch {
+    console.error(JSON.stringify({ event: "signature_insert_failed" }))
+    return jsonResponse({ error: "board-unavailable" }, 503)
+  }
+  return jsonResponse({ accepted: true }, 201)
+}
+
 function applicationAssetRequest(request: Request): Request | Response {
   const url = new URL(request.url)
 
@@ -268,11 +352,12 @@ export default {
   async fetch(
     request: Request,
     env: WorkerEnv,
-    ctx?: Pick<ExecutionContext, "waitUntil">,
+    ctx?: WaitUntil,
   ): Promise<Response> {
     const pathname = new URL(request.url).pathname
     if (pathname === feedbackPath) return handleFeedback(request, env)
     if (pathname === eventPath) return handleEvent(request, env)
+    if (pathname === signaturesPath) return handleSignatures(request, env, ctx)
 
     const assetRequest = applicationAssetRequest(request)
     if (assetRequest instanceof Response) return assetRequest
@@ -339,5 +424,6 @@ export default {
     )
       .bind(now)
       .run()
+    await tidyBoard(env, now)
   },
 } satisfies ExportedHandler<WorkerEnv>

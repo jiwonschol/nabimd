@@ -7,7 +7,8 @@ import { type LangProgress, markState } from "../progress/learning"
 import { playFeedbackSound } from "../sound/feedbackSound"
 import { RenderedDocumentBody } from "./RenderedDocument"
 import { useRenderLabels } from "./useRenderLabels"
-import { SummaryFeedbackForm } from "./SummaryFeedbackForm"
+import { useCarvedLines } from "../signatures/carvedLines"
+import { CarveForm, CarvedBoard } from "./CarvedLines"
 
 export type DoneSummary = {
   items: readonly PracticeItem[]
@@ -72,6 +73,7 @@ export function DoneScreen({
   onHome: () => void
 }) {
   const { t } = useText()
+  const { lines, carve } = useCarvedLines()
   const written = summary
     ? summary.items.flatMap((item, index) => {
         const result = summary.results[index]
@@ -122,6 +124,9 @@ export function DoneScreen({
           {t("done.home")}
         </button>
       </div>
+      {/* Like an arcade cabinet right after the game: only someone who
+          finished may carve, and the place to do it comes first. */}
+      {written.length > 0 ? <CarveForm onCarve={carve} /> : null}
       {written.length > 0 ? (
         <ul className="rd-done__cards" data-testid="done-cards">
           {written.map(({ item, result }, index) => (
@@ -129,13 +134,7 @@ export function DoneScreen({
           ))}
         </ul>
       ) : null}
-      {/* The note API needs at least one written document as context. */}
-      {written.length > 0 ? (
-        <details className="rd-done__note">
-          <summary>{t("done.note")}</summary>
-          <SummaryFeedbackForm level={1} score={firstTry} total={written.length} />
-        </details>
-      ) : null}
+      <CarvedBoard lines={lines} />
     </main>
   )
 }
