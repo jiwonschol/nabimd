@@ -6,6 +6,7 @@ interface __BaseEnv_Env {
 	NABIMD_DB: D1Database;
 	FEEDBACK_RATE_LIMITER: RateLimit;
 	USAGE_RATE_LIMITER: RateLimit;
+	AI: Ai;
 	ASSETS: Fetcher;
 }
 declare namespace Cloudflare {

@@ -30,6 +30,7 @@ windows), progress lives in memory for the visit instead.
 | `nabimd.learning.v1` | Per language and per mark: tries, passes and the time of the last try; the ids of recent documents; whether new documents start blank | After each check; cleared by Settings → Clear progress |
 | `nabimd.consent.v1` | Your choice in the cookie settings: visit statistics on or off | When you choose in the banner or in Cookie settings |
 | `nabimd.sound-muted` | Whether sound effects are off | When you turn sound on or off |
+| `nabimd.signatures.v1` | Up to 10 lines you carved on the board (id, initials, line, time), so you see them before they are checked | When you carve a line |
 
 Visit statistics use [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/)
 and load **only after you agree** in the cookie banner ("Accept all", or
@@ -61,6 +62,22 @@ SDK diagnostic metadata and discarded-event counts may also be sent. Sentry
 retention and network/infrastructure handling are separate from the Summary
 feedback policy below. See [monitoring details](docs/production-health-monitoring.md#client-error-reporting)
 for the activation condition, filters, and limits of this notice.
+
+After finishing five documents a learner may carve initials (up to 3 letters
+or digits) and one line (up to 20 characters) on a public board. The line is
+stored in D1 (`signatures`: id, initials, line, status, check count and
+timestamps; no IP address, cookie or visitor id) and is shown to others only
+after an automatic check approves it. The check sends only the initials and
+the line to a language model on Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`),
+which answers allow or block; nobody reviews lines by hand. Links, e-mail
+addresses, handles and long digit runs are refused before the model sees them.
+Lines the model cannot settle stay hidden from others and are checked again by
+the daily job; refused lines are deleted after 30 days; approved lines stay on
+the board. The IP address is used only for rate limiting.
+
+Earlier releases offered a private Summary note instead; the app no longer
+shows that form, and the worker keeps accepting and expiring existing notes as
+described below.
 
 Optional Summary notes are sent to a Cloudflare Worker API and stored in D1.
 Each feedback row contains a submission ID, the note, level, score, total number
@@ -103,6 +120,7 @@ security@overwater.app)으로 알려주세요. 1인 유지보수 프로젝트라
 | `nabimd.learning.v1` | 언어별·기호별 시도 수, 통과 수, 마지막 시도 시각, 최근 문서 id, 새 문서를 빈 종이로 시작할지 | 확인할 때마다. 설정 → 진도 지우기로 지웁니다 |
 | `nabimd.consent.v1` | 쿠키 설정에서 고른 것(방문 통계 켬·끔) | 배너나 쿠키 설정에서 고를 때 |
 | `nabimd.sound-muted` | 효과음을 껐는지 | 소리를 켜거나 끌 때 |
+| `nabimd.signatures.v1` | 보드에 새긴 한마디 최대 10개(id, 이니셜, 한마디, 시각). 검사 전에도 본인에게 보이게 합니다 | 한마디를 새길 때 |
 
 방문 통계는 [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/)를
 쓰며, 쿠키 배너에서 **동의한 뒤에만** 켭니다("모두 동의", 또는 "항목 고르기"에서
@@ -130,6 +148,19 @@ security@overwater.app)으로 알려주세요. 1인 유지보수 프로젝트라
 있습니다. Sentry 보관 기간과 네트워크·인프라 처리는 아래 소감 보관 정책과
 별개입니다. 활성 조건, 필터와 고지의 한계는
 [모니터링 문서](docs/production-health-monitoring.md#client-error-reporting)를 참고하세요.
+
+다섯 장을 마친 학습자는 공개 보드에 이니셜(글자·숫자 3자까지)과 한마디(20자까지)를
+새길 수 있습니다. 한마디는 D1(`signatures`: id, 이니셜, 한마디, 상태, 검사 횟수,
+시각. IP 주소·쿠키·방문자 id는 없음)에 저장되고, 자동 검사가 승인한 뒤에만 다른
+사람에게 보입니다. 검사는 이니셜과 한마디만 Cloudflare Workers AI의 언어 모델
+(`@cf/google/gemma-4-26b-a4b-it`)에 보내 허용·차단 답을 받습니다. 사람이 직접
+검토하지 않습니다. 링크, 이메일 주소, 계정 핸들, 긴 숫자열은 모델에 보내기 전에
+거부합니다. 모델이 판정하지 못한 한마디는 다른 사람에게 보이지 않고 일일 작업이
+다시 검사합니다. 거부된 한마디는 30일 뒤 지우고, 승인된 한마디는 보드에 남습니다.
+IP 주소는 과다 전송 제한에만 씁니다.
+
+예전 버전은 대신 Summary에서 비공개 소감을 받았습니다. 지금 앱은 그 양식을 보여
+주지 않으며, Worker는 남은 소감을 아래 정책대로 계속 받고 만료시킵니다.
 
 Summary에서 선택적으로 보내는 소감은 Cloudflare Worker API를 통해 D1에
 저장됩니다. 소감 행에는 전송 ID, 소감 내용, 레벨, 점수, 총 문항 수, 앱 리비전,

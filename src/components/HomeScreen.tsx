@@ -7,6 +7,8 @@ import type { BankState } from "../app/useBank"
 import type { TextKey } from "../i18n/ko"
 import { useText } from "../i18n/useText"
 import { type LangProgress, markState } from "../progress/learning"
+import { useCarvedLines } from "../signatures/carvedLines"
+import { CarvedBoard } from "./CarvedLines"
 
 const SOURCE_URL = "https://github.com/jiwonschol/nabimd"
 
@@ -118,6 +120,7 @@ export function HomeScreen({
   onOpenCookies: () => void
 }) {
   const { t } = useText()
+  const { lines } = useCarvedLines()
   const mapHeadingId = useId()
   const ready = bank.status === "ready"
 
@@ -158,6 +161,7 @@ export function HomeScreen({
             </p>
           ) : null}
         </section>
+        <CarvedBoard lines={lines} />
       </main>
       <Footer onOpenCookies={onOpenCookies} />
     </>

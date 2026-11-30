@@ -8,12 +8,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function createEnv(options: { limited?: boolean; databaseError?: Error } = {}) {
+function createEnv(
+  options: {
+    limited?: boolean
+    databaseError?: Error
+    changes?: number
+    rows?: unknown[]
+    modelAnswer?: string | Error
+  } = {},
+) {
   const run = options.databaseError
     ? vi.fn().mockRejectedValue(options.databaseError)
     : vi.fn().mockResolvedValue({ success: true })
   const bind = vi.fn()
-  const statement = new TestD1PreparedStatement(bind, run)
+  const statement = new TestD1PreparedStatement(bind, run, options.changes ?? 0, options.rows ?? [])
+  const modelAnswer = options.modelAnswer ?? "ALLOW"
+  const aiRun = vi.fn(async () => {
+    if (modelAnswer instanceof Error) throw modelAnswer
+    return { response: modelAnswer }
+  })
   const database = new TestD1Database(statement)
 
   return {
@@ -36,17 +49,19 @@ function createEnv(options: { limited?: boolean; databaseError?: Error } = {}) {
       USAGE_RATE_LIMITER: {
         limit: vi.fn().mockResolvedValue({ success: !options.limited }),
       } satisfies RateLimit,
+      AI: { run: aiRun as unknown as Ai["run"] },
     } satisfies WorkerEnv,
+    aiRun,
     bind,
     prepare: database.prepareSpy,
     run,
   }
 }
 
-function d1Result<T>(): D1Result<T> {
+function d1Result<T>(changes = 0, rows: unknown[] = []): D1Result<T> {
   return {
     success: true,
-    results: [],
+    results: rows as T[],
     meta: {
       duration: 0,
       size_after: 0,
@@ -54,7 +69,7 @@ function d1Result<T>(): D1Result<T> {
       rows_written: 0,
       last_row_id: 0,
       changed_db: false,
-      changes: 0,
+      changes,
     },
   }
 }
@@ -63,6 +78,8 @@ class TestD1PreparedStatement implements D1PreparedStatement {
   constructor(
     private readonly bindSpy: (...values: unknown[]) => unknown,
     private readonly runSpy: () => Promise<unknown>,
+    private readonly changes = 0,
+    private readonly rows: unknown[] = [],
   ) {}
 
   bind(...values: unknown[]): D1PreparedStatement {
@@ -76,11 +93,12 @@ class TestD1PreparedStatement implements D1PreparedStatement {
 
   async run<T = Record<string, unknown>>(): Promise<D1Result<T>> {
     await this.runSpy()
-    return d1Result<T>()
+    return d1Result<T>(this.changes)
   }
 
   async all<T = Record<string, unknown>>(): Promise<D1Result<T>> {
-    return d1Result<T>()
+    await this.runSpy()
+    return d1Result<T>(0, this.rows)
   }
 
   async raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>
@@ -126,6 +144,18 @@ class TestD1Database implements D1Database {
 
 function feedbackRequest(payload: Record<string, unknown>) {
   return new Request("https://onsoonlabs.com/nabimd/api/feedback", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Origin": "https://onsoonlabs.com",
+      "CF-Connecting-IP": "203.0.113.1",
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+function signatureRequest(payload: Record<string, unknown>) {
+  return new Request("https://onsoonlabs.com/nabimd/api/signatures", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -325,6 +355,93 @@ describe("Cloudflare worker", () => {
       env,
     )
     expect(response.status).toBe(200)
+  })
+
+  it("stores a carved line as pending and lets the model approve it", async () => {
+    const { env, bind, prepare, aiRun } = createEnv({ changes: 1, modelAnswer: "ALLOW" })
+    const id = "3f2b8a10-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000)
+
+    const response = await worker.fetch(
+      signatureRequest({ id, initials: "jw", message: "  nailed   it! ", website: "" }),
+      env,
+    )
+
+    expect(response.status).toBe(201)
+    expect(prepare).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO signatures"))
+    expect(bind).toHaveBeenCalledWith(id, "JW", "nailed it!", 1_800_000_000)
+    expect(aiRun).toHaveBeenCalledTimes(1)
+    expect(bind).toHaveBeenCalledWith("approved", 1_800_000_000, id)
+  })
+
+  it("keeps a line hidden when the model refuses or gives no clear answer", async () => {
+    const id = "3f2b8a10-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+    const refused = createEnv({ changes: 1, modelAnswer: "BLOCK" })
+    await worker.fetch(signatureRequest({ id, initials: "", message: "어쩌고", website: "" }), refused.env)
+    expect(refused.bind).toHaveBeenCalledWith("rejected", expect.any(Number), id)
+
+    for (const modelAnswer of ["Sure! Here is", new Error("model down")]) {
+      const unclear = createEnv({ changes: 1, modelAnswer })
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      const response = await worker.fetch(
+        signatureRequest({ id, initials: "", message: "hello", website: "" }),
+        unclear.env,
+      )
+      expect(response.status).toBe(201)
+      // COALESCE(null, status) leaves it pending for the daily retry.
+      expect(unclear.bind).toHaveBeenCalledWith(null, expect.any(Number), id)
+    }
+  })
+
+  it("refuses links, contact details and over-long lines before storing or asking the model", async () => {
+    const id = "3f2b8a10-1c2d-4e5f-8a9b-0c1d2e3f4a5b"
+    for (const [body, reason] of [
+      [{ id, initials: "", message: "visit nabi.com", website: "" }, "contact"],
+      [{ id, initials: "", message: "010 1234 5678", website: "" }, "contact"],
+      [{ id, initials: "ABCD", message: "hi", website: "" }, "initials"],
+      [{ id, initials: "", message: "가".repeat(21), website: "" }, "message"],
+    ] as const) {
+      const { env, prepare, aiRun } = createEnv({ changes: 1 })
+      const response = await worker.fetch(signatureRequest(body), env)
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({ error: "invalid-signature", reason })
+      expect(prepare).not.toHaveBeenCalled()
+      expect(aiRun).not.toHaveBeenCalled()
+    }
+
+    const bot = createEnv({ changes: 1 })
+    const trap = await worker.fetch(
+      signatureRequest({ id, initials: "", message: "hi", website: "spam" }),
+      bot.env,
+    )
+    expect(trap.status).toBe(201)
+    expect(bot.prepare).not.toHaveBeenCalled()
+  })
+
+  it("lists only approved lines, newest first", async () => {
+    const lines = [{ id: "a", initials: "JW", message: "nailed it!", createdAt: 2 }]
+    const { env, prepare } = createEnv({ rows: lines })
+    const response = await worker.fetch(
+      new Request("https://onsoonlabs.com/nabimd/api/signatures"),
+      env,
+    )
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual({ lines })
+    expect(prepare).toHaveBeenCalledWith(
+      expect.stringMatching(/status = 'approved' ORDER BY created_at DESC/),
+    )
+  })
+
+  it("asks the model again about unsettled lines and forgets refused ones in the daily run", async () => {
+    const pending = [{ id: "3f2b8a10-1c2d-4e5f-8a9b-0c1d2e3f4a5b", initials: "", message: "hi" }]
+    const { env, bind, aiRun } = createEnv({ rows: pending, modelAnswer: "ALLOW" })
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000)
+
+    await worker.scheduled({} as ScheduledController, env)
+
+    expect(aiRun).toHaveBeenCalledTimes(1)
+    expect(bind).toHaveBeenCalledWith("approved", 1_800_000_000, pending[0]?.id)
+    expect(bind).toHaveBeenCalledWith(1_800_000_000 - 30 * 24 * 60 * 60)
   })
 
   it("deletes feedback whose 90-day retention window ended", async () => {
