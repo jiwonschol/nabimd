@@ -5,6 +5,7 @@ interface __BaseEnv_Env {
 	NABIMD_ASSETS: R2Bucket;
 	NABIMD_DB: D1Database;
 	FEEDBACK_RATE_LIMITER: RateLimit;
+	USAGE_RATE_LIMITER: RateLimit;
 	ASSETS: Fetcher;
 }
 declare namespace Cloudflare {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import worker from "../worker/index"
+import { HEALTH_CHECK_AGENT_MARK } from "../worker/usage"
 import type { WorkerEnv } from "../worker/index"
 
 afterEach(() => {
@@ -30,6 +31,9 @@ function createEnv(options: { limited?: boolean; databaseError?: Error } = {}) {
       NABIMD_ASSETS: {},
       NABIMD_DB: database,
       FEEDBACK_RATE_LIMITER: {
+        limit: vi.fn().mockResolvedValue({ success: !options.limited }),
+      } satisfies RateLimit,
+      USAGE_RATE_LIMITER: {
         limit: vi.fn().mockResolvedValue({ success: !options.limited }),
       } satisfies RateLimit,
     } satisfies WorkerEnv,
@@ -267,6 +271,7 @@ describe("Cloudflare worker", () => {
       { "User-Agent": "Uptime-Kuma/1.23" },
       { "Sec-Fetch-Dest": "document", "User-Agent": browser.replace("Chrome", "HeadlessChrome") },
       { "Sec-Fetch-Dest": "script", "User-Agent": browser },
+      { "Sec-Fetch-Dest": "document", "User-Agent": `${browser} ${HEALTH_CHECK_AGENT_MARK}` },
     ]
     for (const headers of machines) {
       const machine = createEnv()
@@ -292,6 +297,10 @@ describe("Cloudflare worker", () => {
     const response = await worker.fetch(eventRequest({ event: "run_complete" }), finished.env)
     expect(response.status).toBe(204)
     expect(finished.bind).toHaveBeenCalledWith(expect.any(String), "run_complete")
+    expect(finished.env.USAGE_RATE_LIMITER.limit).toHaveBeenCalledWith({
+      key: "usage-event:203.0.113.1",
+    })
+    expect(finished.env.FEEDBACK_RATE_LIMITER.limit).not.toHaveBeenCalled()
 
     const unknown = createEnv()
     expect((await worker.fetch(eventRequest({ event: "page_view" }), unknown.env)).status).toBe(400)

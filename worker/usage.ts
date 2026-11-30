@@ -17,10 +17,19 @@ export function koreanDay(now: number): string {
   return new Date(now + koreaOffsetMs).toISOString().slice(0, 10)
 }
 
-// Uptime monitors, crawlers and the hourly production-health run (Playwright
-// reports "HeadlessChrome") are machines, and so is anything without a
-// user agent.
-const machineAgent = /bot|crawl|spider|slurp|headless|monitor|uptime|curl|wget|python|go-http|node-fetch|axios|lighthouse|preview/i
+/**
+ * Appended to the user agent by the hourly production-health run
+ * (`tests/e2e/production-health.spec.ts`). Playwright's "Desktop Chrome"
+ * preset otherwise presents an ordinary Chrome, so the check names itself.
+ */
+export const HEALTH_CHECK_AGENT_MARK = "nabimd-production-health"
+
+// Uptime monitors, crawlers, headless browsers and the production check are
+// machines, and so is anything without a user agent.
+const machineAgent = new RegExp(
+  `bot|crawl|spider|slurp|headless|monitor|uptime|curl|wget|python|go-http|node-fetch|axios|lighthouse|preview|${HEALTH_CHECK_AGENT_MARK}`,
+  "i",
+)
 
 export function looksHuman(request: Request): boolean {
   const agent = request.headers.get("User-Agent") ?? ""
