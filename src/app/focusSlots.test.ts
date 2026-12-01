@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest"
+import { deriveMarkdownBlankGuides } from "../content/plaintextStarter"
+import { alignMarkSlots } from "../editor/markSlots"
+import { evaluateProblem } from "../engine/evaluateProblem"
+import { englishItems } from "./bankEn"
+import { koreanItems } from "./bankKo"
+import { focusedBlankSource, marksInBlank } from "./focusSlots"
+import type { PracticeItem } from "./practiceItem"
+
+function fill(item: PracticeItem) {
+  const { target, starterText } = item.problem
+  return focusedBlankSource(
+    target,
+    starterText,
+    item.marks,
+    deriveMarkdownBlankGuides(target),
+  )
+}
+
+describe("fill mode for one document", () => {
+  it("writes the title in and leaves only the fences blank on a code-block page", () => {
+    const item = koreanItems().find(
+      (candidate) =>
+        candidate.marks.join() === "code-block" &&
+        candidate.problem.target.startsWith("# "),
+    )!
+    const source = fill(item)
+    expect(source.starterText.startsWith("# ")).toBe(true)
+    expect(source.guides.map((guide) => guide.markers)).toEqual(["```", "```"])
+  })
+
+  it("keeps a blank that holds this mark and another together", () => {
+    expect([...marksInBlank("-**")].sort()).toEqual(["bold", "unordered-list"])
+    expect([...marksInBlank("-[][")].sort()).toEqual(["link", "task-list"])
+  })
+
+  it("fits every document: blanks to fill, and the goal is the blanks filled in", () => {
+    for (const item of [...koreanItems(), ...englishItems()]) {
+      const source = fill(item)
+      expect(source.guides.length, item.problem.id).toBeGreaterThan(0)
+      expect(alignMarkSlots(item.problem.target, source), item.problem.id).toHaveLength(
+        source.guides.length,
+      )
+      expect(
+        evaluateProblem(item.problem, source.starterText).status,
+        item.problem.id,
+      ).not.toBe("matched")
+    }
+  })
+})
