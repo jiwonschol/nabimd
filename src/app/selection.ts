@@ -13,6 +13,27 @@ const STATE_ORDER: Readonly<Record<MarkState, number>> = {
   familiar: 2,
 }
 
+/**
+ * The order new marks are introduced in: the ones a stranger to Markdown can
+ * read at a glance first, the developer-flavoured ones (code, tables) last.
+ * A first visit's five open with 제목 → 굵게 → 목록 → 기울임 instead of a
+ * random draw that could start on a README code block.
+ */
+export const INTRO_ORDER: readonly MarkId[] = [
+  "heading",
+  "bold",
+  "unordered-list",
+  "italic",
+  "ordered-list",
+  "blockquote",
+  "link",
+  "task-list",
+  "inline-code",
+  "image",
+  "table",
+  "code-block",
+]
+
 function pickRandom<T>(values: readonly T[], random: Random): T | undefined {
   if (values.length === 0) return undefined
   return values[Math.min(values.length - 1, Math.floor(random() * values.length))]
@@ -33,9 +54,10 @@ function sharesMark(item: PracticeItem, marks: readonly MarkId[]): boolean {
 }
 
 /**
- * Today's five. Marks the learner has not tried come first, then the ones
- * with the fewest passes; neighbouring documents never practise the same
- * mark; at most one mixed document, and it closes the bundle. The old turn
+ * Today's five. Marks the learner has not tried come first, in
+ * `INTRO_ORDER`, then the ones with the fewest passes; neighbouring
+ * documents never practise the same mark; at most one mixed document, and it
+ * closes the bundle, preferring one whose marks the learner has met. The old turn
  * rules (repair inserts, weights) are not used.
  *
  * With fewer documents than slots (the three Korean samples), documents
@@ -51,12 +73,16 @@ export function pickTodayFive(
   const recent = new Set(progress.recentIds)
 
   const ranked = [...new Set(singles.map((item) => item.marks[0]))]
-    .map((mark) => ({
-      mark,
-      state: STATE_ORDER[markState(progress, mark)],
-      passes: progress.marks[mark]?.passes ?? 0,
-      tiebreak: random(),
-    }))
+    .map((mark) => {
+      const state = markState(progress, mark)
+      return {
+        mark,
+        state: STATE_ORDER[state],
+        passes: progress.marks[mark]?.passes ?? 0,
+        // Untried marks come in a fixed order; the rest are shuffled.
+        tiebreak: state === "new" ? INTRO_ORDER.indexOf(mark) : random(),
+      }
+    })
     .sort(
       (left, right) =>
         left.state - right.state ||
@@ -99,7 +125,19 @@ export function pickTodayFive(
     const apart = last
       ? mixed.filter((item) => !sharesMark(item, last.marks))
       : mixed
-    const choice = pickPreferringFresh(apart.length > 0 ? apart : mixed, recent, random)
+    // A mark first seen in the closing document would be met without its
+    // own page, so prefer documents made only of marks already practised.
+    const met = new Set<MarkId>(run.flatMap((entry) => entry.marks))
+    const known = apart.filter((item) =>
+      item.marks.every(
+        (mark) => met.has(mark) || markState(progress, mark) !== "new",
+      ),
+    )
+    const choice = pickPreferringFresh(
+      known.length > 0 ? known : apart.length > 0 ? apart : mixed,
+      recent,
+      random,
+    )
     if (choice) run.push(choice)
   }
 
