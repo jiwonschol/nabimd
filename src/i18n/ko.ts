@@ -138,7 +138,7 @@ export const ko = {
   "footer.cookies": "쿠키 설정",
   "consent.title": "쿠키 설정",
   "consent.body":
-    "이 앱은 고른 언어, 진도, 소리 설정, 이 창에서 고른 내용을 이 브라우저에 저장한다. 동의하면 여기에 더해 어느 나라에서 어떤 경로로 들어와 어느 화면을 보는지 합계로 세는 방문 통계를 켠다. 동의와 상관없이, 날마다 화면을 연 횟수와 연습을 시작하고 마친 횟수만 합계로 센다. 누가 했는지는 남기지 않는다.",
+    "언어와 진도는 이 브라우저에만 저장한다. 동의하면 방문 통계도 켠다.",
   "consent.choose": "항목 고르기",
   "consent.need": "필수",
   "consent.needNote":
@@ -146,6 +146,8 @@ export const ko = {
   "consent.stats": "방문 통계",
   "consent.statsNote":
     "나라, 유입 경로, 화면별 방문 수를 합계로 센다. Cloudflare Web Analytics를 쓴다.",
+  "consent.totals":
+    "동의와 상관없이 날마다 화면을 연 횟수와 연습을 시작하고 마친 횟수만 합계로 센다. 누가 했는지는 남기지 않는다.",
   "consent.reject": "필수만 허용",
   "consent.accept": "모두 동의",
   "consent.save": "선택한 대로 저장",

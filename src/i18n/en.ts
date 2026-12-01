@@ -135,14 +135,16 @@ export const en: Readonly<Record<TextKey, string>> = {
   "footer.cookies": "Cookie settings",
   "consent.title": "Cookie settings",
   "consent.body":
-    "This app stores your language, progress, sound setting and what you choose in this window in your browser. If you agree, it also turns on visitor statistics that count, in aggregate, which countries visits come from, how they arrive and which screens are viewed. Whatever you choose, it counts only daily totals of pages opened and runs started and finished, without recording who.",
-  "consent.choose": "Choose items",
+    "Your language and progress stay in this browser. If you agree, visitor statistics are turned on too.",
+  "consent.choose": "Options",
   "consent.need": "Necessary",
   "consent.needNote":
     "Stores your language (onsoon-lang), progress (nabimd.learning.v1), this choice (nabimd.consent.v1) sound setting (nabimd.sound-muted) and the lines you carved (nabimd.signatures.v1). Always on.",
   "consent.stats": "Visitor statistics",
   "consent.statsNote":
     "Counts countries, referrers and screen views in aggregate, using Cloudflare Web Analytics.",
+  "consent.totals":
+    "Whatever you choose, only daily totals of pages opened and runs started and finished are counted, without recording who.",
   "consent.reject": "Necessary only",
   "consent.accept": "Accept all",
   "consent.save": "Save my choices",
