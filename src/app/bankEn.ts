@@ -9,6 +9,15 @@ import type { PracticeItem } from "./practiceItem"
  * document; two or more make a mixed one. Nested lists and thematic breaks
  * are outside the twelve and stay unserved.
  */
+/**
+ * Level 2 prompts were written for recall ("From memory, write…"), but every
+ * served document opens with its words already filled in, so the recall
+ * phrase is dropped here rather than in the reviewed batch data.
+ */
+function fillModePrompt(prompt: string): string {
+  return prompt.replace(/^From memory, (\w)/, (_, first: string) => first.toUpperCase())
+}
+
 export function englishItems(): PracticeItem[] {
   const items: PracticeItem[] = []
   for (const problem of problemBank) {
@@ -17,7 +26,7 @@ export function englishItems(): PracticeItem[] {
     if (elements.length === 0 || !elements.every(isMark)) continue
     const marks = elements as MarkId[]
     items.push({
-      problem,
+      problem: { ...problem, prompt: fillModePrompt(problem.prompt) },
       marks: [marks[0]!, ...marks.slice(1)],
       mixed: marks.length > 1,
     })

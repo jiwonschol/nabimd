@@ -1,7 +1,7 @@
 import { useId } from "react"
 import { MARK_EXAMPLES, MARKS, markNameKey, type MarkId } from "../app/marks"
 import type { PracticeItem } from "../app/practiceItem"
-import { hasDocumentForMark } from "../app/selection"
+import { hasDocumentForMark, INTRO_ORDER } from "../app/selection"
 import { changelogEntries } from "../content/changelog"
 import type { BankState } from "../app/useBank"
 import type { TextKey } from "../i18n/ko"
@@ -28,6 +28,15 @@ function MarkMap({
   onPickMark: (mark: MarkId) => void
 }) {
   const { t } = useText()
+  // The first untried mark in today's five order: the start button opens it
+  // too, so the map says where a newcomer begins.
+  const startHere =
+    items === null
+      ? undefined
+      : INTRO_ORDER.find(
+          (mark) =>
+            hasDocumentForMark(items, mark) && markState(progress, mark) === "new",
+        )
   return (
     <ul className="rd-map" data-testid="mark-map">
       {MARKS.map((mark) => {
@@ -39,6 +48,7 @@ function MarkMap({
             <button
               className="rd-map__cell"
               data-mark={mark}
+              data-start-here={mark === startHere ? "true" : undefined}
               data-state={state}
               disabled={!available || items === null}
               onClick={() => onPickMark(mark)}
@@ -49,6 +59,11 @@ function MarkMap({
               <span className="rd-map__state">
                 <span aria-hidden="true" className="rd-map__dot" />
                 {stateText}
+                {mark === startHere ? (
+                  <span className="rd-map__start" data-testid="start-here">
+                    · {t("home.startHere")}
+                  </span>
+                ) : null}
               </span>
             </button>
           </li>
