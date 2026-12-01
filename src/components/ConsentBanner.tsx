@@ -79,6 +79,7 @@ export function ConsentBanner({ onClose }: { onClose: () => void }) {
               <span>{t("consent.statsNote")}</span>
             </span>
           </label>
+          <p className="rd-consent__note">{t("consent.totals")}</p>
         </div>
       ) : null}
       <div className="rd-consent__actions">
