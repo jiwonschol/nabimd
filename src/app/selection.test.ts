@@ -3,6 +3,8 @@ import type { NormalizedProblem } from "../content/types"
 import { emptyLangProgress, type LangProgress } from "../progress/learning"
 import type { MarkId } from "./marks"
 import type { PracticeItem } from "./practiceItem"
+import { englishItems } from "./bankEn"
+import { koreanItems } from "./bankKo"
 import { pickForMark, pickTodayFive, RUN_SIZE } from "./selection"
 
 function item(id: string, marks: MarkId[]): PracticeItem {
@@ -71,6 +73,32 @@ describe("pickTodayFive", () => {
       )
     }
   })
+
+  it.each([
+    ["ko", koreanItems()],
+    ["en", englishItems()],
+  ] as const)(
+    "opens a first visit (%s) with 제목 → 굵게 → 목록 → 기울임, then a document of those marks",
+    (_lang, items) => {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const run = pickTodayFive(items, emptyLangProgress(), seeded(seed))
+        expect(run.slice(0, 4).map((entry) => entry.marks[0])).toEqual([
+          "heading",
+          "bold",
+          "unordered-list",
+          "italic",
+        ])
+        const closing = run[4]!
+        expect(closing.mixed).toBe(true)
+        expect(
+          closing.marks.every((mark) =>
+            ["heading", "bold", "unordered-list", "italic"].includes(mark),
+          ),
+        ).toBe(true)
+        expect(closing.marks).not.toContain("italic")
+      }
+    },
+  )
 
   it("prefers documents the learner has not written recently", () => {
     const progress: LangProgress = {
