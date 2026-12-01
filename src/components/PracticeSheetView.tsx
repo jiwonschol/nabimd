@@ -397,9 +397,13 @@ export function PracticeSheetView({
     <>
       <Instruction sheet={sheet} showSlotHelp={showSlotHelp} showTeaching={showTeaching} />
       <div className="rd-a-grid">
-        <TargetPanel sheet={sheet} />
-        <div className="rd-a-right">
+        {/* What the learner wrote goes under the goal, so a pass does not
+            push the editor and the "next" button down the right column. */}
+        <div className="rd-a-left">
+          <TargetPanel sheet={sheet} />
           {myRender}
+        </div>
+        <div className="rd-a-right">
           <EditorPanel focusOnOpen={focusOnOpen} onNext={onNext} sheet={sheet} />
           <VerdictBar nextLabel={nextLabel} onNext={onNext} sheet={sheet} />
         </div>

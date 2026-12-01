@@ -581,6 +581,7 @@ pre {
   align-items: start;
 }
 
+.rd-a-left,
 .rd-a-right {
   display: grid;
   gap: var(--s2);

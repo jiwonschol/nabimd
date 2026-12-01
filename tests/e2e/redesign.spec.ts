@@ -106,6 +106,9 @@ test("② a map cell opens a document; a miss is fixed in place and passes", asy
   await check(page)
   await expect(page.getByTestId("rd-bar")).toHaveAttribute("data-tone", "pass")
   await expect(page.getByTestId("rd-mine")).toBeVisible()
+  // What was written opens under the goal, so it does not push "next" off
+  // the first screen.
+  await expect(page.getByTestId("next")).toBeInViewport({ ratio: 1 })
   await expectNoCriticalAxe(page)
   expect(errors).toEqual([])
 })
