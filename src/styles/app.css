@@ -450,6 +450,13 @@ pre {
   font-weight: var(--w-body);
 }
 
+/* 터치 화면에는 Ctrl+↵ 를 누를 키보드가 없다. */
+@media (pointer: coarse) {
+  .rd-btn--primary kbd {
+    display: none;
+  }
+}
+
 .rd-btn--ghost {
   border-color: var(--line);
   background: transparent;
@@ -720,6 +727,14 @@ pre {
   cursor: default;
 }
 
+.rd-map__cell[data-start-here="true"] {
+  border-color: var(--ink);
+}
+
+.rd-map__start {
+  color: var(--ink);
+}
+
 .rd-map__cell[data-state="unavailable"] {
   color: var(--ink-soft);
 }
@@ -855,6 +870,13 @@ pre {
 .rd-toggle[aria-pressed="true"] {
   border-color: var(--ink);
   color: var(--ink);
+}
+
+/* 손가락으로 누르는 칩은 44px 높이를 둔다. */
+@media (pointer: coarse) {
+  .rd-toggle {
+    min-height: 44px;
+  }
 }
 
 /* ===== 공백 보기와 빈 칸 힌트 — 에디터 안의 표시 ===== */

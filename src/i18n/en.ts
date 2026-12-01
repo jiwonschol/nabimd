@@ -15,6 +15,7 @@ export const en: Readonly<Record<TextKey, string>> = {
     "No sign-in; start right away. The marks you learn stay in this browser.",
   "home.start": "Start today’s five",
   "home.mapHeading": "Twelve marks",
+  "home.startHere": "Start here",
   "home.loading": "Loading documents…",
   "home.loadFailed": "The documents did not load. Reload the page to try again.",
 

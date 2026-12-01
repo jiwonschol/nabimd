@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright"
-import { expect, test, type Page } from "@playwright/test"
+import { devices, expect, test, type Page } from "@playwright/test"
 import { focusedBlankSource } from "../../src/app/focusSlots"
 import { MARKS, type MarkId } from "../../src/app/marks"
 import { getCurriculumElements } from "../../src/content/curriculumElements"
@@ -76,6 +76,9 @@ test("① a first visit lands on the map of twelve marks", async ({ page }) => {
       "new",
     )
   }
+  // Today's five opens on 제목, and the map says so on that one cell.
+  await expect(page.getByTestId("start-here")).toHaveCount(1)
+  await expect(page.locator('[data-mark="heading"]')).toContainText("여기부터 시작")
   await expectNoCriticalAxe(page)
   expect(errors).toEqual([])
 })
@@ -328,4 +331,20 @@ test("axe finds no critical problem on any Korean mark's document, before and af
       await expectNoCriticalAxe(page)
     })
   }
+})
+
+test.describe("on a touch phone", () => {
+  const { viewport, userAgent, deviceScaleFactor } = devices["Pixel 7"]
+  test.use({ viewport, userAgent, deviceScaleFactor, hasTouch: true, isMobile: true })
+
+  test("⑨ hides Ctrl+↵ and gives the editor chips a finger's height", async ({ page }) => {
+    await page.goto("./")
+    await page.locator('[data-mark="bold"]').click()
+    await expect(page.getByTestId("check")).toBeVisible()
+    await expect(page.getByTestId("check").locator("kbd")).toBeHidden()
+    for (const chip of ["blank-page-toggle", "invisibles-toggle"]) {
+      const box = await page.getByTestId(chip).boundingBox()
+      expect(box?.height, chip).toBeGreaterThanOrEqual(44)
+    }
+  })
 })

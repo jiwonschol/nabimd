@@ -29,6 +29,10 @@ describe("English bank", () => {
       expect(evaluateProblem(problem, problem.starterText).status, problem.id).toBe("fail")
     }
   })
+
+  it("never asks for writing from memory while the words are already filled in", () => {
+    expect(items.filter((item) => /from memory/i.test(item.problem.prompt))).toEqual([])
+  })
 })
 
 describe("Korean bank", () => {

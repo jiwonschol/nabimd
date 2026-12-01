@@ -19,6 +19,7 @@ export const ko = {
   "home.lead": "로그인 없이 바로 시작한다. 배운 기호는 이 브라우저에 남는다.",
   "home.start": "오늘의 다섯 장 시작",
   "home.mapHeading": "기호 열두 개",
+  "home.startHere": "여기부터 시작",
   "home.loading": "문서를 불러오는 중이다.",
   "home.loadFailed": "문서를 불러오지 못했다. 새로고침하면 다시 불러온다.",
 
