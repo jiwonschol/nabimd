@@ -102,13 +102,18 @@ describe("practice", () => {
     expect(screen.getByTestId("instruction")).toHaveTextContent(
       `${grocery.prompt} 이번 기호: 목록`,
     )
-    // The teaching line shows while the mark is untried.
+    // The teaching line shows while the mark is untried, and a first
+    // document also says what the grey boxes are for.
     expect(screen.getByTestId("teaching")).toBeInTheDocument()
+    expect(screen.getByTestId("slot-help")).toHaveTextContent("회색 칸")
 
+    // Only this document's mark is left blank: the title's # is already
+    // written, so the first miss is about the list, not the title.
     await user.click(screen.getByTestId("check"))
     expect(screen.getByTestId("rd-status")).toHaveTextContent(
-      "첫 줄은 # 과 공백으로 시작하는 제목이다.",
+      "목록으로 쓴다.",
     )
+    expect(screen.getByTestId("rd-status")).not.toHaveTextContent("제목")
     expect(screen.queryByTestId("show-answer")).not.toBeInTheDocument()
 
     replaceDraft(grocery.target.replace(/^- /gm, "-"))

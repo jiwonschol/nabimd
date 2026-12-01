@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useState } from "react"
 import { setCurrentProblemId } from "../app/currentProblem"
-import { MARK_EXAMPLES, markNameKey, type MarkId } from "../app/marks"
+import { MARK_EXAMPLES, MARKS, markNameKey, type MarkId } from "../app/marks"
 import type { PracticeItem } from "../app/practiceItem"
 import {
   type PracticeSheet,
@@ -35,9 +35,11 @@ function markSyntax(mark: MarkId, t: Translate): string {
 function Instruction({
   sheet,
   showTeaching,
+  showSlotHelp,
 }: {
   sheet: PracticeSheet
   showTeaching: boolean
+  showSlotHelp: boolean
 }) {
   const { t } = useText()
   const { problem, marks } = sheet.item
@@ -50,6 +52,11 @@ function Instruction({
       {showTeaching ? (
         <p className="rd-teaching" data-testid="teaching">
           <InlineCode text={problem.teaching.howTo} />
+        </p>
+      ) : null}
+      {showSlotHelp && sheet.markSlots ? (
+        <p className="rd-teaching" data-testid="slot-help">
+          {t("practice.slotHelp")}
         </p>
       ) : null}
     </div>
@@ -369,6 +376,11 @@ export function PracticeSheetView({
   const [showTeaching] = useState(() =>
     item.marks.some((mark) => markState(progress, mark) === "new"),
   )
+  // The grey boxes are explained once, on a learner's first document: before
+  // any mark has been tried, nothing else says what they are for.
+  const [showSlotHelp] = useState(() =>
+    MARKS.every((mark) => markState(progress, mark) === "new"),
+  )
 
   useEffect(() => {
     setCurrentProblemId(item.problem.id)
@@ -383,7 +395,7 @@ export function PracticeSheetView({
 
   return (
     <>
-      <Instruction sheet={sheet} showTeaching={showTeaching} />
+      <Instruction sheet={sheet} showSlotHelp={showSlotHelp} showTeaching={showTeaching} />
       <div className="rd-a-grid">
         <TargetPanel sheet={sheet} />
         <div className="rd-a-right">

@@ -348,3 +348,59 @@ export function deriveMarkdownBlankGuides(
 
   return guides
 }
+
+/**
+ * A starter that leaves blank only the marks `keepBlank` accepts. Every other
+ * mark is written back in, exactly as the target has it (with its spaces), and
+ * becomes fixed text, so a document about code blocks does not first ask for
+ * its title's `#`. The guides point into this starter.
+ */
+export function deriveFocusedBlankSource(
+  target: string,
+  keepBlank: (markers: string) => boolean,
+): { starterText: string; guides: MarkdownBlankGuide[] } {
+  const normalizedTarget = target.replace(/\r\n?/g, "\n")
+  const targetLines = normalizedTarget.split("\n")
+  const starterLines = derivePlaintextStarter(normalizedTarget).split("\n")
+  const outputLines: string[] = []
+  const guides: MarkdownBlankGuide[] = []
+  let lineStart = 0
+
+  for (let lineIndex = 0; lineIndex < starterLines.length; lineIndex += 1) {
+    const targetLine = targetLines[lineIndex] ?? ""
+    const starterLine = starterLines[lineIndex] ?? ""
+    let output = ""
+    let targetCursor = 0
+
+    const appendGap = (gapEnd: number, starterColumn: number) => {
+      if (gapEnd <= targetCursor) return
+      const gap = targetLine.slice(targetCursor, gapEnd)
+      const markers = hiddenMarkdownMarks(gap, starterColumn === 0)
+      if (!markers) return
+      if (!keepBlank(markers)) {
+        output += gap
+        return
+      }
+      const from = lineStart + output.length
+      const previous = guides.at(-1)
+      if (previous?.from === from) previous.markers += markers
+      else guides.push({ from, markers })
+    }
+
+    const positions = proseColumns(targetLine, starterLine)
+    for (let starterColumn = 0; starterColumn < starterLine.length; starterColumn += 1) {
+      const targetPosition = positions[starterColumn] ?? -1
+      if (targetPosition >= 0) {
+        appendGap(targetPosition, starterColumn)
+        targetCursor = targetPosition + 1
+      }
+      output += starterLine[starterColumn]
+    }
+    appendGap(targetLine.length, starterLine.length)
+
+    outputLines.push(output)
+    lineStart += output.length + 1
+  }
+
+  return { starterText: outputLines.join("\n"), guides }
+}

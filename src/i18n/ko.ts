@@ -53,6 +53,7 @@ export const ko = {
   "practice.runProgress": "오늘의 다섯 장 {current}/{total}",
   "practice.another": "다른 장",
   "practice.instructionMarks": "이번 기호:",
+  "practice.slotHelp": "회색 칸에 기호만 써 넣는다. 글은 이미 쓰여 있다.",
   "practice.target": "목표",
   "practice.editor": "내 마크다운",
   "practice.mine": "내가 쓴 것",

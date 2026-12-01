@@ -49,6 +49,7 @@ export const en: Readonly<Record<TextKey, string>> = {
   "practice.runProgress": "Today’s five {current}/{total}",
   "practice.another": "Another document",
   "practice.instructionMarks": "This time:",
+  "practice.slotHelp": "Type only the marks, into the grey boxes. The words are already there.",
   "practice.target": "Goal",
   "practice.editor": "Your Markdown",
   "practice.mine": "What you wrote",

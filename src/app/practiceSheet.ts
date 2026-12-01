@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 import type { GradableProblem } from "../content/types"
 import { deriveMarkdownBlankGuides } from "../content/plaintextStarter"
+import { focusedBlankSource } from "./focusSlots"
 import type { FlaggedLineRange } from "../editor/flaggedLine"
 import type { MarkdownBlankGuideSource } from "../editor/markdownBlankGuides"
 import { evaluateProblem } from "../engine/evaluateProblem"
@@ -150,8 +151,8 @@ export type PracticeSheet = {
   toggleInvisibles: () => void
 }
 
-function startingDraft(problem: GradableProblem, blankPage: boolean): string {
-  return blankPage ? "" : problem.starterText
+function startingDraft(fill: MarkdownBlankGuideSource, blankPage: boolean): string {
+  return blankPage ? "" : fill.starterText
 }
 
 /**
@@ -168,8 +169,20 @@ export function usePracticeSheet(
   },
 ): PracticeSheet {
   const { problem } = item
+  // Fill mode leaves blank only the marks this document practises; the
+  // others are already written, so the first check is about this mark.
+  const guides = useMemo<MarkdownBlankGuideSource>(
+    () =>
+      focusedBlankSource(
+        problem.target,
+        problem.starterText,
+        item.marks,
+        deriveMarkdownBlankGuides(problem.target),
+      ),
+    [problem, item.marks],
+  )
   const [draft, setDraft] = useState(() =>
-    startingDraft(problem, options.blankPage),
+    startingDraft(guides, options.blankPage),
   )
   const [verdict, setVerdict] = useState<SheetVerdict | null>(null)
   const [retries, setRetries] = useState(0)
@@ -186,14 +199,6 @@ export function usePracticeSheet(
   const draftRef = useRef(draft)
   const onCheckedRef = useRef(options.onChecked)
   onCheckedRef.current = options.onChecked
-
-  const guides = useMemo<MarkdownBlankGuideSource>(
-    () => ({
-      guides: deriveMarkdownBlankGuides(problem.target),
-      starterText: problem.starterText,
-    }),
-    [problem],
-  )
 
   const check = useCallback(() => {
     const draft = draftRef.current
@@ -241,12 +246,12 @@ export function usePracticeSheet(
   const setBlankPage = useCallback(
     (blank: boolean) => {
       options.onBlankPageChange(blank)
-      if (draftRef.current !== startingDraft(problem, startedBlank)) return
+      if (draftRef.current !== startingDraft(guides, startedBlank)) return
       setStartedBlank(blank)
-      draftRef.current = startingDraft(problem, blank)
+      draftRef.current = startingDraft(guides, blank)
       setDraft(draftRef.current)
     },
-    [options, problem, startedBlank],
+    [options, guides, startedBlank],
   )
 
   return {

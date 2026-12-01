@@ -1,8 +1,12 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
-import { MARKS } from "../../src/app/marks"
+import { focusedBlankSource } from "../../src/app/focusSlots"
+import { MARKS, type MarkId } from "../../src/app/marks"
 import { getCurriculumElements } from "../../src/content/curriculumElements"
-import { derivePlaintextStarter } from "../../src/content/plaintextStarter"
+import {
+  deriveMarkdownBlankGuides,
+  derivePlaintextStarter,
+} from "../../src/content/plaintextStarter"
 import {
   check,
   collectRuntimeErrors,
@@ -15,6 +19,16 @@ import {
   targetById,
   useLanguage,
 } from "./support/practice"
+
+/** Fill mode's first draft: the goal with only these marks left blank. */
+function fillStarter(target: string, marks: readonly MarkId[]): string {
+  return focusedBlankSource(
+    target,
+    derivePlaintextStarter(target),
+    marks,
+    deriveMarkdownBlankGuides(target),
+  ).starterText
+}
 
 /**
  * The redesigned Level 1 end to end (plan §6 G2). Each scenario is named by
@@ -75,9 +89,9 @@ test("② a map cell opens a document; a miss is fixed in place and passes", asy
   await expect(page).toHaveURL(/\/practice\?mark=unordered-list$/)
   await expect(page.getByTestId("instruction")).toContainText("이번 기호: 목록")
 
-  // Fill mode: the editor starts with the goal's words, marks removed.
+  // Fill mode: the editor starts with the goal's words, list marks removed.
   const target = targetById.get(await currentProblemId(page))!
-  await expect.poll(() => readDraft(page)).toBe(derivePlaintextStarter(target))
+  await expect.poll(() => readDraft(page)).toBe(fillStarter(target, ["unordered-list"]))
 
   // The last item loses its marker and joins the item before it.
   await replaceDraft(page, target.replace(/\n- ([^\n]*)$/, "\n$1"))
@@ -288,7 +302,9 @@ test("English mode opens 20 random Level 1 documents in fill mode and passes the
         problem.id,
         { timeout: 30_000 },
       )
-      await expect.poll(() => readDraft(page)).toBe(derivePlaintextStarter(problem.target))
+      await expect
+        .poll(() => readDraft(page))
+        .toBe(fillStarter(problem.target, getCurriculumElements(problem) as MarkId[]))
       await replaceDraft(page, problem.target)
       await check(page)
       await expect(page.getByTestId("rd-bar")).toHaveAttribute("data-tone", "pass")
