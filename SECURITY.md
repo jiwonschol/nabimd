@@ -4,7 +4,7 @@
 
 Please **do not** open a public issue for security problems.
 Report privately via GitHub:
-https://github.com/jiwonschol/nabimd/security/advisories/new
+https://github.com/onsoonlabs/nabimd/security/advisories/new
 
 If you cannot use that form, email **security@overwater.app**.
 
