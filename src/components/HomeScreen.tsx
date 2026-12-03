@@ -10,7 +10,7 @@ import { type LangProgress, markState } from "../progress/learning"
 import { useCarvedLines } from "../signatures/carvedLines"
 import { CarvedBoard } from "./CarvedLines"
 
-const SOURCE_URL = "https://github.com/jiwonschol/nabimd"
+const SOURCE_URL = "https://github.com/onsoonlabs/nabimd"
 
 function markExample(mark: MarkId, t: (key: TextKey) => string): string {
   const example = MARK_EXAMPLES[mark]

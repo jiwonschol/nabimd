@@ -412,7 +412,7 @@ const renderLicensesHtml = (entries) => `<!doctype html>
             <dt>Application source</dt>
             <dd>
               <a
-                href="https://github.com/jiwonschol/nabimd/blob/main/LICENSE"
+                href="https://github.com/onsoonlabs/nabimd/blob/main/LICENSE"
                 rel="noopener noreferrer"
                 target="_blank"
               >AGPL-3.0-or-later</a>
@@ -467,7 +467,7 @@ ${renderLicenseGroups(entries)}
         <nav aria-label="License page links">
           <a href="./">Return to Nabi Markdown</a>
           <a
-            href="https://github.com/jiwonschol/nabimd"
+            href="https://github.com/onsoonlabs/nabimd"
             rel="noopener noreferrer"
             target="_blank"
           >Source code</a>

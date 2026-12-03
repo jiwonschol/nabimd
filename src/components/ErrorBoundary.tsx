@@ -4,7 +4,7 @@ import { readBrowserLang, translator } from "../i18n/text"
 import { reportError } from "../monitoring/errorMonitoring"
 import { sanitizeMessage } from "../monitoring/scrubEvent"
 
-const ISSUE_URL = "https://github.com/jiwonschol/nabimd/issues/new"
+const ISSUE_URL = "https://github.com/onsoonlabs/nabimd/issues/new"
 
 type ErrorBoundaryProps = {
   children: ReactNode
